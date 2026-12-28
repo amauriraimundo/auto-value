@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>AutoValor — Simulador & Comparador FIPE</title>
 
-<meta name="description" content="Descubra o valor real do seu próximo carro. Simulador automotivo avançado com projeção por decaimento composto e fator de quilometragem.">
+<meta name="description" content="Consulte o preço FIPE e veja uma estimativa de quanto seu carro, moto ou caminhão vai valer nos próximos 5 anos.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://seulinkdavercel.vercel.app/">
+<meta property="og:url" content="https://auto-value-nine.vercel.app/">
 <meta property="og:title" content="AutoValor — Simulador FIPE">
-<meta property="og:description" content="Simule a desvalorização de seminovos com análise de resiliência de marca e elasticidade de uso.">
-<meta property="og:image" content="https://images.unsplash.com/photo-1550355291-bbee04a92027?q=80&w=1200&auto=format&fit=crop"> ```
+<meta property="og:description" content="Compare dois veículos e veja qual tende a perder menos valor, com base nos preços da tabela FIPE.">
+<meta property="og:image" content="https://images.unsplash.com/photo-1550355291-bbee04a92027?q=80&amp;w=1200&amp;auto=format&amp;fit=crop">
 
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet"/>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <style>
 /* ═══════════════════════════════════════════════════
    RESET & DESIGN TOKENS
@@ -37,7 +37,7 @@
   --single-dim:rgba(167,139,250,.12);
   --text:     #f0f2f8;
   --text2:    #8b93a8;
-  --text3:    #4a5268;
+  --text3:    #838ba1;
   --red:      #ff4d4d;
   --orange:   #ff8c42;
   --green:    #4dff91;
@@ -151,17 +151,9 @@ header{
 /* ═══════════════════════════════════════════════════
    VIEWS & LAYOUT
 ═══════════════════════════════════════════════════ */
-.view{
-  opacity:0;transform:translateY(10px);
-  pointer-events:none;
-  position:absolute;width:100%;
-  transition:opacity .3s ease,transform .3s ease;
-}
-.view.active{
-  opacity:1;transform:none;
-  pointer-events:auto;
-  position:relative;
-}
+.view{display:none}
+.view.active{display:block;animation:fadeUp .3s ease both}
+[hidden]{display:none !important}
 
 #views-host{position:relative}
 
@@ -183,7 +175,7 @@ header{
 ═══════════════════════════════════════════════════ */
 .panel{
   background:var(--bg2);border:1px solid var(--border);
-  border-radius:var(--r-lg);overflow:hidden;
+  border-radius:var(--r-lg); /* sem overflow:hidden, que cortava a lista de modelos */
 }
 .panel-header{
   padding:18px 22px 14px;
@@ -221,7 +213,7 @@ header{
   border:1px solid var(--border2);color:var(--text3);
   transition:all .3s;
 }
-/* Cores V4 baseadas na liquidez */
+/* Cores do selo de resistência */
 .profile-tag.diamante { border-color: rgba(71,200,255,.35); color: var(--car-b); }
 .profile-tag.ouro     { border-color: rgba(232,255,71,.35); color: var(--accent); }
 .profile-tag.prata    { border-color: rgba(255,255,255,.35); color: #cbd5e1; }
@@ -248,6 +240,7 @@ select,input[type=text],input[type=number]{
 }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+input[type=number]{-moz-appearance:textfield}
 select:focus,input:focus{outline:none;border-color:rgba(232,255,71,.5)}
 select:disabled, input:disabled{opacity:.35;cursor:not-allowed}
 input.fipe-out{
@@ -267,7 +260,7 @@ input.fipe-out{
 /* Atalhos Marcas */
 .shortcuts-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .shortcuts-lbl { font-size: 9px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text3); margin-right: 2px; }
-.shortcut-pill { font-size: 10px; font-weight: 700; background: var(--bg3); border: 1px solid var(--border); color: var(--text2); padding: 3px 8px; border-radius: 100px; cursor: pointer; transition: all 0.2s; }
+.shortcut-pill { font-family: var(--font-b); font-size: 10px; font-weight: 700; background: var(--bg3); border: 1px solid var(--border); color: var(--text2); padding: 3px 8px; border-radius: 100px; cursor: pointer; transition: all 0.2s; }
 .shortcut-pill:hover { border-color: var(--accent); color: var(--accent); }
 
 /* Custom Autocomplete */
@@ -275,13 +268,14 @@ input.fipe-out{
 .autocomplete-list {
   position: absolute; top: calc(100% + 4px); left: 0; right: 0;
   background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r);
-  max-height: 250px; overflow-y: auto; z-index: 999; display: none;
+  max-height: 250px; overflow-y: auto; z-index: 999;
   box-shadow: 0 10px 30px rgba(0,0,0,0.8);
 }
-.autocomplete-list.show { display: block; }
 .autocomplete-item { padding: 10px 13px; font-size: 12px; color: var(--text2); cursor: pointer; border-bottom: 1px solid var(--border); transition: background 0.2s, color 0.2s; }
 .autocomplete-item:last-child { border-bottom: none; }
-.autocomplete-item:hover { background: var(--bg4); color: var(--accent); }
+.autocomplete-item:hover, .autocomplete-item.ativo { background: var(--bg4); color: var(--accent); }
+
+.autocomplete-vazio { padding: 10px 13px; font-size: 12px; color: var(--text3); }
 
 /* KM compound input */
 .km-wrap{
@@ -319,6 +313,18 @@ input.fipe-out{
 .btn.single{background:var(--single-c);color:#0b0d12}
 .btn.a{background:var(--car-a);color:#0b0d12}
 .btn.b{background:var(--car-b);color:#0b0d12}
+
+.form-erro{margin-top:10px;font-size:12px;color:var(--orange)}
+.form-nota{margin-top:10px;font-size:11px;color:var(--text3)}
+.link-btn{
+  background:none;border:none;padding:0;cursor:pointer;
+  font:inherit;color:var(--accent);text-decoration:underline;
+}
+.aguardando{font-size:12px;color:var(--text3);padding:8px 0}
+.metodo{max-width:760px;margin:0 auto 18px;text-align:left;font-size:12px;line-height:1.75;color:var(--text2)}
+.metodo summary{cursor:pointer;color:var(--accent);text-align:center;margin-bottom:10px}
+.metodo li{margin:0 0 6px 18px}
+:is(button,a,summary,input[type=range]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .loading-row{
   display:none;align-items:center;gap:8px;
@@ -377,7 +383,7 @@ input.fipe-out{
 }
 .slider-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
 .slider-lbl{font-size:10px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--text3)}
-.slider-big{font-family:var(--font-d);font-size:30px;font-weight:800;color:var(--accent);letter-spacing:-.03em}
+.slider-big{font-family:var(--font-d);font-size:30px;font-weight:800;color:var(--accent);letter-spacing:-.03em;white-space:nowrap}
 input[type=range]{
   -webkit-appearance:none;width:100%;height:4px;
   background:var(--bg);border:1px solid var(--border);
@@ -387,6 +393,11 @@ input[type=range]::-webkit-slider-thumb{
   -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
   background:var(--accent);border:3px solid var(--bg2);
   box-shadow:0 0 0 1px rgba(232,255,71,.5);cursor:pointer;transition:transform .15s;
+}
+input[type=range]::-moz-range-thumb{
+  width:14px;height:14px;border-radius:50%;
+  background:var(--accent);border:3px solid var(--bg2);
+  box-shadow:0 0 0 1px rgba(232,255,71,.5);cursor:pointer;
 }
 input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
 .slider-ticks{display:flex;justify-content:space-between;margin-top:6px}
@@ -496,41 +507,42 @@ footer a{color:var(--accent);text-decoration:none}
 /* ═══════════════════════════════════════════════════
    ANIMATIONS
 ═══════════════════════════════════════════════════ */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
 ::-webkit-scrollbar{width:5px}
 ::-webkit-scrollbar-track{background:var(--bg)}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
 </style>
-</head>
 <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 </script>
 <script defer src="/_vercel/insights/script.js"></script>
+</head>
 <body>
 
 <!-- ══════════ HEADER ══════════ -->
 <header>
   <div class="logo">Auto<span>Valor</span></div>
-  <span class="header-pill">Algoritmo V4</span>
+  <span class="header-pill">Modelo V5</span>
 </header>
 
 <!-- ══════════ HERO ══════════ -->
 <div class="hero">
   <span class="hero-tag">Simulador Automotivo</span>
   <h1>Descubra quanto seu carro<br><em>vai valer</em> no futuro</h1>
-  <p>Consulte preços FIPE em tempo real e projete a desvalorização com cálculo de resiliência e elasticidade por KM.</p>
+  <p>Consulte o preço na tabela FIPE e veja uma estimativa de quanto ele perde por ano, conforme o modelo, a idade e o uso.</p>
 </div>
 
 <!-- ══════════ NAV TABS ══════════ -->
 <div class="nav-tabs-wrap">
-  <div class="nav-tabs" id="navTabs">
+  <div class="nav-tabs" id="navTabs" role="tablist">
     <div class="tab-indicator" id="tabIndicator"></div>
-    <button class="tab-btn active" id="tab-single" onclick="switchView('single')">
+    <button type="button" class="tab-btn active" id="tab-single" role="tab" aria-selected="true" aria-controls="view-single" onclick="switchView('single')">
       <svg style="width:12px;height:12px;vertical-align:-1px;margin-right:6px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>
       Simulador Individual
     </button>
-    <button class="tab-btn" id="tab-compare" onclick="switchView('compare')">
+    <button type="button" class="tab-btn" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare" onclick="switchView('compare')">
       <svg style="width:12px;height:12px;vertical-align:-1px;margin-right:6px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/></svg>
       Comparador Lado a Lado
     </button>
@@ -543,7 +555,7 @@ footer a{color:var(--accent);text-decoration:none}
   <!-- ╔══════════════════════════════════════╗
        ║   VIEW: SIMULADOR INDIVIDUAL        ║
        ╚══════════════════════════════════════╝ -->
-  <div class="view active" id="view-single">
+  <div class="view active" id="view-single" role="tabpanel" aria-labelledby="tab-single">
     <div class="wrap narrow">
 
       <!-- Input panel -->
@@ -561,65 +573,58 @@ footer a{color:var(--accent);text-decoration:none}
         <div class="panel-body">
 
           <div class="field">
-            <label>Tipo de veículo</label>
+            <label for="tipo-single">Tipo de veículo</label>
             <div class="select-wrap"><select id="tipo-single"></select></div>
           </div>
           
           <div class="field">
-            <label>Marca</label>
+            <label for="marca-single">Marca</label>
             <div class="select-wrap"><select id="marca-single"><option value="">Carregando...</option></select></div>
-            <div class="shortcuts-row">
+            <div class="shortcuts-row" id="atalhos-single">
               <span class="shortcuts-lbl">Populares:</span>
-              <span class="shortcut-pill" onclick="aplicarAtalhoMarca('single', 'BYD')">BYD</span>
-              <span class="shortcut-pill" onclick="aplicarAtalhoMarca('single', 'CHEVROLET')">GM</span>
-              <span class="shortcut-pill" onclick="aplicarAtalhoMarca('single', 'VOLKSWAGEN')">VW</span>
-              <span class="shortcut-pill" onclick="aplicarAtalhoMarca('single', 'FIAT')">FIAT</span>
-              <span class="shortcut-pill" onclick="aplicarAtalhoMarca('single', 'HONDA')">HONDA</span>
+              <button type="button" class="shortcut-pill" data-marca="BYD">BYD</button>
+              <button type="button" class="shortcut-pill" data-marca="CHEVROLET">GM</button>
+              <button type="button" class="shortcut-pill" data-marca="VOLKSWAGEN">VW</button>
+              <button type="button" class="shortcut-pill" data-marca="FIAT">FIAT</button>
+              <button type="button" class="shortcut-pill" data-marca="HONDA">HONDA</button>
             </div>
           </div>
 
           <div class="field autocomplete-wrap">
-            <label>Modelo</label>
-            <input type="text" id="modelo-single-input" placeholder="Digite ou selecione a marca primeiro..." disabled autocomplete="off" />
-            <div id="dl-modelo-single" class="autocomplete-list"></div>
-            <select id="modelo-single" style="display:none;"></select>
+            <label for="modelo-single">Modelo</label>
+            <input type="text" id="modelo-single" placeholder="Selecione a marca primeiro..." disabled autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lista-single"/>
+            <div id="lista-single" class="autocomplete-list" role="listbox" aria-label="Modelos" hidden></div>
           </div>
 
           <div class="field-row">
             <div class="field">
-              <label>Ano</label>
+              <label for="ano-single">Ano</label>
               <div class="select-wrap"><select id="ano-single" disabled><option value="">Selecione o modelo</option></select></div>
             </div>
             <div class="field">
-              <label>Preço FIPE</label>
+              <label for="fipe-single">Preço FIPE</label>
               <input type="text" id="fipe-single" class="fipe-out" readonly placeholder="—"/>
             </div>
           </div>
 
-          <!-- NOVO: Segmento + Estimativa KM (Matriz de Elasticidade) -->
           <div class="field-row">
             <div class="field">
-              <label>Segmento do Veículo</label>
-              <div class="select-wrap">
-                <select id="seg-single">
-                  <option value="0.8">Entrada / Populares</option>
-                  <option value="1.0" selected>Médios / SUVs</option>
-                  <option value="1.5">Premium / Luxo</option>
-                  <option value="1.8">Elétricos (EV)</option>
-                </select>
-              </div>
+              <label for="taxa-single">Perda média em 5 anos</label>
+              <input type="text" id="taxa-single" class="fipe-out" readonly placeholder="—"/>
             </div>
             <div class="field">
-              <label>Estimativa KM / Ano</label>
+              <label for="km-single">Estimativa KM / Ano</label>
               <div class="km-wrap">
-                <input type="number" id="km-single" value="12000" min="0" max="200000" step="1000"/>
+                <input type="number" id="km-single" value="15000" min="0" max="200000" step="1000"/>
                 <span class="km-unit">km / ano</span>
               </div>
             </div>
           </div>
 
-          <button class="btn single" id="btn-single" onclick="carSingle.consultar()">Consultar Tabela FIPE</button>
-          <div class="loading-row" id="loading-single">
+          <p class="form-nota" id="nota-single" hidden>Para motos e caminhões não temos medida do efeito do km, então ele não entra na conta.</p>
+          <button type="button" class="btn single" id="btn-single">Consultar Tabela FIPE</button>
+          <p class="form-erro" id="erro-single" role="alert" hidden></p>
+          <div class="loading-row" id="loading-single" role="status">
             <div class="spinner single"></div>
             <span id="loadingMsg-single">Buscando dados...</span>
           </div>
@@ -650,14 +655,14 @@ footer a{color:var(--accent);text-decoration:none}
           </div>
 
           <!-- Active results (single) -->
-          <div id="activeS" style="display:none">
+          <div id="activeS" hidden>
 
             <div class="slider-block">
               <div class="slider-top">
                 <span class="slider-lbl">Anos de uso projetados</span>
                 <span class="slider-big" id="anosDisplay-single">1 ano</span>
               </div>
-              <input type="range" id="anosSlider-single" min="1" max="5" value="1" step="1" oninput="renderSingle()"/>
+              <input type="range" id="anosSlider-single" aria-label="Anos de uso projetados" min="1" max="5" value="1" step="1" oninput="renderSingle()"/>
               <div class="slider-ticks">
                 <span class="slider-tick">1</span>
                 <span class="slider-tick">2</span>
@@ -697,7 +702,7 @@ footer a{color:var(--accent);text-decoration:none}
   <!-- ╔══════════════════════════════════════╗
        ║   VIEW: COMPARADOR LADO A LADO      ║
        ╚══════════════════════════════════════╝ -->
-  <div class="view" id="view-compare">
+  <div class="view" id="view-compare" role="tabpanel" aria-labelledby="tab-compare">
     <div class="wrap">
 
       <!-- 2-col inputs -->
@@ -713,65 +718,59 @@ footer a{color:var(--accent);text-decoration:none}
           <div class="panel-body">
             
             <div class="field">
-              <label>Tipo de veículo</label>
+              <label for="tipo-a">Tipo de veículo</label>
               <div class="select-wrap"><select id="tipo-a"></select></div>
             </div>
             
             <div class="field">
-              <label>Marca</label>
+              <label for="marca-a">Marca</label>
               <div class="select-wrap"><select id="marca-a"><option value="">Carregando...</option></select></div>
-              <div class="shortcuts-row">
+              <div class="shortcuts-row" id="atalhos-a">
                 <span class="shortcuts-lbl">Populares:</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('a', 'BYD')">BYD</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('a', 'CHEVROLET')">GM</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('a', 'VOLKSWAGEN')">VW</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('a', 'FIAT')">FIAT</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('a', 'HONDA')">HONDA</span>
+                <button type="button" class="shortcut-pill" data-marca="BYD">BYD</button>
+                <button type="button" class="shortcut-pill" data-marca="CHEVROLET">GM</button>
+                <button type="button" class="shortcut-pill" data-marca="VOLKSWAGEN">VW</button>
+                <button type="button" class="shortcut-pill" data-marca="FIAT">FIAT</button>
+                <button type="button" class="shortcut-pill" data-marca="HONDA">HONDA</button>
               </div>
             </div>
 
             <div class="field autocomplete-wrap">
-              <label>Modelo</label>
-              <input type="text" id="modelo-a-input" placeholder="Digite ou selecione a marca primeiro..." disabled autocomplete="off" />
-              <div id="dl-modelo-a" class="autocomplete-list"></div>
-              <select id="modelo-a" style="display:none;"></select>
+              <label for="modelo-a">Modelo</label>
+              <input type="text" id="modelo-a" placeholder="Selecione a marca primeiro..." disabled autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lista-a"/>
+              <div id="lista-a" class="autocomplete-list" role="listbox" aria-label="Modelos" hidden></div>
             </div>
 
             <div class="field-row">
               <div class="field">
-                <label>Ano</label>
+                <label for="ano-a">Ano</label>
                 <div class="select-wrap"><select id="ano-a" disabled><option value="">Selecione o modelo</option></select></div>
               </div>
               <div class="field">
-                <label>Preço FIPE</label>
+                <label for="fipe-a">Preço FIPE</label>
                 <input type="text" id="fipe-a" class="fipe-out" readonly placeholder="—"/>
               </div>
             </div>
             
             <div class="field-row">
               <div class="field">
-                <label>Segmento do Veículo</label>
-                <div class="select-wrap">
-                  <select id="seg-a">
-                    <option value="0.8">Entrada / Populares</option>
-                    <option value="1.0" selected>Médios / SUVs</option>
-                    <option value="1.5">Premium / Luxo</option>
-                    <option value="1.8">Elétricos (EV)</option>
-                  </select>
-                </div>
+                <label for="taxa-a">Perda média em 5 anos</label>
+              <input type="text" id="taxa-a" class="fipe-out" readonly placeholder="—"/>
               </div>
               <div class="field">
-                <label>Estimativa KM / Ano</label>
+                <label for="km-a">Estimativa KM / Ano</label>
                 <div class="km-wrap">
-                  <input type="number" id="km-a" value="12000" min="0" max="200000" step="1000"/>
+                  <input type="number" id="km-a" value="15000" min="0" max="200000" step="1000"/>
                   <span class="km-unit">km / ano</span>
                 </div>
               </div>
             </div>
             
-            <button class="btn a" id="btn-a" onclick="carA.consultar()">Consultar FIPE</button>
+            <p class="form-nota" id="nota-a" hidden>Para motos e caminhões não temos medida do efeito do km, então ele não entra na conta.</p>
+          <button type="button" class="btn a" id="btn-a">Consultar FIPE</button>
             
-            <div class="loading-row" id="loading-a">
+            <p class="form-erro" id="erro-a" role="alert" hidden></p>
+          <div class="loading-row" id="loading-a" role="status">
               <div class="spinner a"></div>
               <span id="loadingMsg-a">Buscando...</span>
             </div>
@@ -789,65 +788,59 @@ footer a{color:var(--accent);text-decoration:none}
           <div class="panel-body">
             
             <div class="field">
-              <label>Tipo de veículo</label>
+              <label for="tipo-b">Tipo de veículo</label>
               <div class="select-wrap"><select id="tipo-b"></select></div>
             </div>
             
             <div class="field">
-              <label>Marca</label>
+              <label for="marca-b">Marca</label>
               <div class="select-wrap"><select id="marca-b"><option value="">Carregando...</option></select></div>
-              <div class="shortcuts-row">
+              <div class="shortcuts-row" id="atalhos-b">
                 <span class="shortcuts-lbl">Populares:</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('b', 'BYD')">BYD</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('b', 'CHEVROLET')">GM</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('b', 'VOLKSWAGEN')">VW</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('b', 'FIAT')">FIAT</span>
-                <span class="shortcut-pill" onclick="aplicarAtalhoMarca('b', 'HONDA')">HONDA</span>
+                <button type="button" class="shortcut-pill" data-marca="BYD">BYD</button>
+                <button type="button" class="shortcut-pill" data-marca="CHEVROLET">GM</button>
+                <button type="button" class="shortcut-pill" data-marca="VOLKSWAGEN">VW</button>
+                <button type="button" class="shortcut-pill" data-marca="FIAT">FIAT</button>
+                <button type="button" class="shortcut-pill" data-marca="HONDA">HONDA</button>
               </div>
             </div>
 
             <div class="field autocomplete-wrap">
-              <label>Modelo</label>
-              <input type="text" id="modelo-b-input" placeholder="Digite ou selecione a marca primeiro..." disabled autocomplete="off" />
-              <div id="dl-modelo-b" class="autocomplete-list"></div>
-              <select id="modelo-b" style="display:none;"></select>
+              <label for="modelo-b">Modelo</label>
+              <input type="text" id="modelo-b" placeholder="Selecione a marca primeiro..." disabled autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="lista-b"/>
+              <div id="lista-b" class="autocomplete-list" role="listbox" aria-label="Modelos" hidden></div>
             </div>
 
             <div class="field-row">
               <div class="field">
-                <label>Ano</label>
+                <label for="ano-b">Ano</label>
                 <div class="select-wrap"><select id="ano-b" disabled><option value="">Selecione o modelo</option></select></div>
               </div>
               <div class="field">
-                <label>Preço FIPE</label>
+                <label for="fipe-b">Preço FIPE</label>
                 <input type="text" id="fipe-b" class="fipe-out" readonly placeholder="—"/>
               </div>
             </div>
             
             <div class="field-row">
               <div class="field">
-                <label>Segmento do Veículo</label>
-                <div class="select-wrap">
-                  <select id="seg-b">
-                    <option value="0.8">Entrada / Populares</option>
-                    <option value="1.0" selected>Médios / SUVs</option>
-                    <option value="1.5">Premium / Luxo</option>
-                    <option value="1.8">Elétricos (EV)</option>
-                  </select>
-                </div>
+                <label for="taxa-b">Perda média em 5 anos</label>
+              <input type="text" id="taxa-b" class="fipe-out" readonly placeholder="—"/>
               </div>
               <div class="field">
-                <label>Estimativa KM / Ano</label>
+                <label for="km-b">Estimativa KM / Ano</label>
                 <div class="km-wrap">
-                  <input type="number" id="km-b" value="12000" min="0" max="200000" step="1000"/>
+                  <input type="number" id="km-b" value="15000" min="0" max="200000" step="1000"/>
                   <span class="km-unit">km / ano</span>
                 </div>
               </div>
             </div>
             
-            <button class="btn b" id="btn-b" onclick="carB.consultar()">Consultar FIPE</button>
+            <p class="form-nota" id="nota-b" hidden>Para motos e caminhões não temos medida do efeito do km, então ele não entra na conta.</p>
+          <button type="button" class="btn b" id="btn-b">Consultar FIPE</button>
             
-            <div class="loading-row" id="loading-b">
+            <p class="form-erro" id="erro-b" role="alert" hidden></p>
+          <div class="loading-row" id="loading-b" role="status">
               <div class="spinner b"></div>
               <span id="loadingMsg-b">Buscando...</span>
             </div>
@@ -879,14 +872,14 @@ footer a{color:var(--accent);text-decoration:none}
           </div>
 
           <!-- Active results (compare) -->
-          <div id="activeC" style="display:none">
+          <div id="activeC" hidden>
 
             <div class="slider-block">
               <div class="slider-top">
                 <span class="slider-lbl">Anos de uso projetados</span>
                 <span class="slider-big" id="anosDisplay-compare">1 ano</span>
               </div>
-              <input type="range" id="anosSlider-compare" min="1" max="5" value="1" step="1" oninput="renderCompare()"/>
+              <input type="range" id="anosSlider-compare" aria-label="Anos de uso projetados" min="1" max="5" value="1" step="1" oninput="renderCompare()"/>
               <div class="slider-ticks">
                 <span class="slider-tick">1</span>
                 <span class="slider-tick">2</span>
@@ -941,72 +934,124 @@ footer a{color:var(--accent);text-decoration:none}
 </div><!-- /views-host -->
 
 <footer>
+  <details class="metodo">
+    <summary>Como a estimativa é feita</summary>
+    <ul>
+      <li><strong>Preço de hoje:</strong> vem da tabela FIPE do mês, no momento da consulta.</li>
+      <li><strong>Perda por ano:</strong> comparamos o preço do seu veículo com o do mesmo modelo alguns anos mais velho, na mesma tabela. O resultado vale metade; a outra metade é a média do mercado, que medimos na FIPE de dezembro de 2026.</li>
+      <li><strong>Quilometragem:</strong> só para carros. Cada 10 mil km acima ou abaixo de 15 mil km por ano muda o valor em cerca de 1,5%, com base em <a href="https://autopapo.com.br/noticia/seminovos-baixa-quilometragem-preco/" target="_blank" rel="noopener">pesquisa da Mobiauto de 2024</a>.</li>
+      <li><strong>Selo Diamante, Ouro, Prata ou Bronze:</strong> mostra se o modelo perde menos ou mais valor do que a média da mesma idade.</li>
+      <li><strong>Limites:</strong> é uma estimativa em preços de hoje, sem inflação. Estado de conservação, região e mudanças no mercado não entram na conta.</li>
+    </ul>
+  </details>
   AutoValor &mdash; Simulador &amp; Comparador &nbsp;·&nbsp;
-  Dados via <a href="https://deividfortuna.github.io/fipe/" target="_blank">API FIPE Pública</a> &nbsp;·&nbsp;
-  Projeção Automotiva V4
+  Dados via <a href="https://deividfortuna.github.io/fipe/" target="_blank" rel="noopener">API FIPE Pública</a> &nbsp;·&nbsp;
+  Projeção V5
 </footer>
 
 <!-- ════════════════════════════════════════════════
-     JAVASCRIPT (MODELAGEM V4)
+     JAVASCRIPT (MODELO V5)
 ════════════════════════════════════════════════ -->
 <script>
 'use strict';
 
 /* ─── CONFIG ─── */
-const API    = 'https://parallelum.com.br/fipe/api/v1';
-const MAX_YR = 5;
-const ZERO   = '32000';
-const K_BASE = 0.12; // Taxa de decaimento contínuo neutro
+const API         = 'https://parallelum.com.br/fipe/api/v1';
+const MAX_YR      = 5;
+const ZERO        = '32000';   // código que a FIPE usa no lugar do ano para veículo zero km
+const TIMEOUT_MS  = 15000;
 
-/* ─── TABELA DE RESILIÊNCIA (IRm) ─── */
-const PROF = {
-  diamante: { label:'Diamante', irm: 0.18,  key:'diamante' },
-  ouro:     { label:'Ouro',     irm: 0.08,  key:'ouro' },
-  prata:    { label:'Prata',    irm: 0.00,  key:'prata' },
-  bronze:   { label:'Bronze',   irm:-0.12,  key:'bronze' }
+/* ─── CALIBRAÇÃO (MODELO V5) ───────────────────────────────────────────
+   MEDIDO na tabela FIPE de dezembro/2026, comparando no mesmo mês o preço
+   do mesmo modelo em anos-modelo diferentes (66 comparações, 46 carros;
+   mais 7 motos e 4 caminhões). Perdas em fração por ano.
+   Para recalibrar: repetir a comparação e trocar os números abaixo.  */
+const CAL = {
+  mes: 'dez/2026',
+  tipos: {
+    //           primeiro ano do zero km | usado de 0 a 3 anos | usado de 4 anos ou mais
+    carros:    { zero: 0.189, nova: 0.077, velha: 0.053 },
+    motos:     { zero: 0.15,  nova: 0.053, velha: 0.05  },  // zero km: só 2 modelos medidos
+    caminhoes: { zero: 0.18,  nova: 0.063, velha: 0.063 },  // zero km: SUPOSIÇÃO, sem modelo medido
+  },
+  premium: 0.038,          // perda extra por ano nas marcas de luxo (6 modelos medidos)
+  pesoDoModelo: 0.5,       // SUPOSIÇÃO: metade o próprio modelo, metade a média do mercado
+
+  /* Quilometragem (só carros). A pesquisa Mobiauto/AutoPapo de 2024, com carros
+     de 3 anos, achou +4,6% abaixo de 25 mil km e -3,0% acima de 55 mil km, contra
+     a faixa de 35 a 55 mil km. Isso dá cerca de 1,5% a cada 10 mil km.
+     Fora dessas faixas é extrapolação, por isso há limites.  */
+  kmRef: 15000,            // uso médio por ano na mesma pesquisa
+  perdaPor10MilKm: 0.015,
+  kmTeto: 1.05,            // pouco uso valoriza no máximo 5%
+  kmPiso: 0.80,            // muito uso desvaloriza no máximo 20%
 };
 
-const BRANDS = {
-  diamante: ['TOYOTA', 'HONDA'],
-  ouro:     ['VOLKSWAGEN', 'VW', 'HYUNDAI', 'CHEVROLET', 'GM', 'JEEP'],
-  prata:    ['FIAT', 'BYD', 'NISSAN', 'RENAULT', 'MITSUBISHI', 'FORD'],
-  bronze:   ['PEUGEOT', 'CITROËN', 'CITROEN', 'CHERY', 'KIA', 'JAC']
-};
+const MARCAS_PREMIUM = ['AUDI', 'BMW', 'MERCEDES', 'PORSCHE', 'LAND', 'VOLVO', 'JAGUAR', 'LEXUS', 'MINI',
+  'FERRARI', 'LAMBORGHINI', 'MASERATI', 'BENTLEY', 'ROLLS', 'ASTON', 'MCLAREN'];
 
-function getProfile(brand) {
-  const u = (brand||'').toUpperCase();
-  if (BRANDS.diamante.some(b => u.includes(b))) return PROF.diamante;
-  if (BRANDS.ouro.some(b => u.includes(b)))     return PROF.ouro;
-  if (BRANDS.prata.some(b => u.includes(b)))    return PROF.prata;
-  return PROF.bronze; // Demais marcas
+/* Resistência à desvalorização: perda do modelo dividida pela perda média */
+const NIVEIS = [
+  { ate: 0.85,     label:'Diamante', key:'diamante' },
+  { ate: 0.97,     label:'Ouro',     key:'ouro'     },
+  { ate: 1.10,     label:'Prata',    key:'prata'    },
+  { ate: Infinity, label:'Bronze',   key:'bronze'   },
+];
+
+/* "GM - Chevrolet" → ["GM","CHEVROLET"]: compara palavras inteiras, sem acento */
+const palavras  = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+const ehPremium = marca => palavras(marca).some(p => MARCAS_PREMIUM.includes(p));
+
+/* Perda acumulada média do mercado (em logaritmo, para poder somar os anos) */
+function perdaMercado(tipo, idade, zeroKm, premium, anos) {
+  const t = CAL.tipos[tipo], extra = premium ? CAL.premium : 0;
+  let soma = 0;
+  for (let i = 0; i < anos; i++) {
+    const taxa = zeroKm && i === 0 ? t.zero : (idade + i <= 3 ? t.nova : t.velha);
+    soma += -Math.log(1 - taxa - extra);
+  }
+  return soma;
 }
 
 /* ─── FORMAT ─── */
-const fmt = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
-const barClr = p => p > 65 ? '#4dff91' : p > 45 ? '#ff8c42' : '#ff4d4d';
+const fmt     = v => v.toLocaleString('pt-BR', { style:'currency', currency:'BRL', maximumFractionDigits:0 });
+const fmtPct  = v => v.toLocaleString('pt-BR', { minimumFractionDigits:1, maximumFractionDigits:1 });
+const esc     = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const barClr  = p => p > 65 ? '#4dff91' : p > 45 ? '#ff8c42' : '#ff4d4d';
 const anosLbl = n => n === 1 ? '1 ano' : `${n} anos`;
+const $       = id => document.getElementById(id);
 
-/* ─── TIPO OPTIONS ─── */
-const TIPOS = [{v:'carros',l:'Carros'},{v:'motos',l:'Motos'},{v:'caminhoes',l:'Caminhões'}];
-function fillTipo(el) { TIPOS.forEach(({v,l}) => el.appendChild(new Option(l,v))); }
+/* ─── TIPOS ─── */
+const TIPOS = [{ v:'carros', l:'Carros' }, { v:'motos', l:'Motos' }, { v:'caminhoes', l:'Caminhões' }];
 
-/* ─── ATALHO DE MARCAS ─── */
-function aplicarAtalhoMarca(idState, termoBusca) {
-  const select = document.getElementById(`marca-${idState}`);
-  if (!select || select.disabled) return;
-  
-  for (let i = 0; i < select.options.length; i++) {
-    if (select.options[i].text.toUpperCase().includes(termoBusca)) {
-      select.selectedIndex = i;
-      select.dispatchEvent(new Event('change'));
-      break;
-    }
-  }
+/* ─── ACESSO À FIPE ───────────────────────────────────────────────────
+   As listas ficam guardadas enquanto a página está aberta: os três
+   formulários usam as mesmas marcas e o serviço tem limite diário. */
+const cacheFipe = new Map();
+
+function buscar(caminho) {
+  if (cacheFipe.has(caminho)) return cacheFipe.get(caminho);
+  const pedido = (async () => {
+    const ctrl  = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    try {
+      const r = await fetch(API + caminho, { signal: ctrl.signal });
+      if (r.status === 429) throw new Error('A tabela FIPE recebeu consultas demais desta conexão. Tente mais tarde.');
+      if (!r.ok) throw new Error('A tabela FIPE não respondeu. Tente de novo em instantes.');
+      return await r.json();
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('A tabela FIPE demorou demais para responder.');
+      if (e instanceof TypeError || e instanceof SyntaxError) throw new Error('Não foi possível falar com a tabela FIPE. Verifique sua conexão.');
+      throw e;
+    } finally { clearTimeout(timer); }
+  })();
+  cacheFipe.set(caminho, pedido);
+  pedido.catch(() => cacheFipe.delete(caminho)); // erro não fica guardado
+  return pedido;
 }
 
-/* ─── CHART SINGLETONS ─── */
-let chartInstanceSingle  = null;
-let chartInstanceCompare = null;
+/* ─── GRÁFICOS ─── */
+const graficos = {};
 
 const PALETTE = {
   single: { line:'#a78bfa', fill:'rgba(167,139,250,.06)' },
@@ -1014,17 +1059,18 @@ const PALETTE = {
   b:      { line:'#47c8ff', fill:'rgba(71,200,255,.06)'  },
 };
 
-function buildDataset(car, slotKey, anos) {
-  const pal  = PALETTE[slotKey];
-  const vals = Array.from({length: MAX_YR + 1}, (_,i) => Math.round(car.valueAt(i)));
+const CHART_LABELS = Array.from({ length: MAX_YR + 1 }, (_, i) => i === 0 ? 'Hoje' : `+${i}a`);
+
+function buildDataset(car, slot, anos) {
+  const pal = PALETTE[slot];
   return {
-    label:                `${car.marcaNome} ${car.modeloNome}`,
-    data:                 vals,
+    label:                car.nome,
+    data:                 CHART_LABELS.map((_, i) => Math.round(car.valueAt(i))),
     borderColor:          pal.line,
     backgroundColor:      pal.fill,
     borderWidth:          2,
     pointRadius:          ctx => ctx.dataIndex === anos ? 7 : 3,
-    pointBackgroundColor: ctx => ctx.dataIndex === anos ? pal.line : pal.line+'99',
+    pointBackgroundColor: ctx => ctx.dataIndex === anos ? pal.line : pal.line + '99',
     pointBorderColor:     ctx => ctx.dataIndex === anos ? '#0b0d12' : 'transparent',
     pointBorderWidth:     2,
     fill:    true,
@@ -1032,14 +1078,13 @@ function buildDataset(car, slotKey, anos) {
   };
 }
 
-const CHART_LABELS = Array.from({length: MAX_YR+1}, (_,i) => i===0?'Hoje':`+${i}a`);
-
 function chartOptions() {
+  const ticks = { color:'#8b93a8', font:{ size:11, family:"'DM Sans',sans-serif" } };
   return {
     responsive:true, maintainAspectRatio:false,
-    interaction:{mode:'index', intersect:false},
+    interaction:{ mode:'index', intersect:false },
     plugins:{
-      legend:{display:false},
+      legend:{ display:false },
       tooltip:{
         backgroundColor:'#1a1e2a', borderColor:'rgba(255,255,255,.09)',
         borderWidth:1, titleColor:'#8b93a8', bodyColor:'#f0f2f8', padding:10,
@@ -1048,519 +1093,555 @@ function chartOptions() {
     },
     scales:{
       y:{
-        ticks:{
-          callback: v=>'R$'+(v>=1000?Math.round(v/1000)+'k':v),
-          color:'#4a5268', font:{size:11,family:"'DM Sans',sans-serif"}
-        },
-        grid:{color:'rgba(255,255,255,.04)'}, border:{color:'transparent'}
+        beginAtZero:true, // sem isso a queda parece maior do que é
+        ticks:{ ...ticks, callback: v => 'R$ ' + (v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits:1 }) + ' mil' : v) },
+        grid:{ color:'rgba(255,255,255,.04)' }, border:{ color:'transparent' }
       },
-      x:{
-        ticks:{
-          color:'#4a5268', font:{size:11,family:"'DM Sans',sans-serif"},
-          autoSkip:true, maxTicksLimit:16, maxRotation:0
-        },
-        grid:{display:false}, border:{color:'transparent'}
-      }
+      x:{ ticks:{ ...ticks, maxRotation:0 }, grid:{ display:false }, border:{ color:'transparent' } }
     }
   };
 }
 
-/* ─── SHARED RENDER HELPERS ─── */
-function renderBarsFor(car, containerId, titleId, colorKey, anos) {
-  const cont  = document.getElementById(containerId);
-  const title = document.getElementById(titleId);
-  cont.innerHTML = '';
-  if (!car.ready) {
-    if (title) title.textContent = '—';
-    cont.innerHTML = `<div style="font-size:12px;color:var(--text3);padding:8px 0">Aguardando consulta...</div>`;
-    return;
+function desenharGrafico(canvasId, legendId, datasets) {
+  $(legendId).innerHTML = datasets.map(ds => `
+    <div class="legend-item">
+      <span class="legend-dot" style="background:${ds.borderColor}"></span>
+      <span>${esc(ds.label)}</span>
+    </div>`).join('');
+  if (typeof Chart === 'undefined') return; // sem a biblioteca, os números e as barras continuam
+  if (graficos[canvasId]) {
+    graficos[canvasId].data.datasets = datasets;
+    graficos[canvasId].update('none');
+  } else {
+    graficos[canvasId] = new Chart($(canvasId), { type:'line', data:{ labels: CHART_LABELS, datasets }, options: chartOptions() });
   }
-  if (title) title.textContent = `${car.marcaNome} ${car.modeloNome}`;
-  for (let i = 1; i <= anos; i++) {
-    const vP = car.valueAt(i-1), vC = car.valueAt(i);
-    const pct  = (vC / car.preco) * 100;
-    const w    = Math.max(pct,1).toFixed(1);
-    const row  = document.createElement('div');
-    row.className = 'bar-row';
-    row.innerHTML = `
-      <span class="bar-year">${car.anoVeiculo+i}</span>
-      <div class="bar-track">
-        <div class="bar-fill" style="width:${w}%;background:${barClr(pct)}">
-          ${pct>16?pct.toFixed(0)+'%':''}
-        </div>
-      </div>
-      <span class="bar-loss">-${fmt(vP-vC)}</span>`;
-    cont.appendChild(row);
-  }
-}
-
-function renderInsightFor(car, elId, colorKey) {
-  const el = document.getElementById(elId);
-  if (!car.ready) { el.innerHTML = 'Consulte o veículo para ver a análise.'; return; }
-  const anos   = parseInt(document.getElementById(
-    colorKey === 'single' ? 'anosSlider-single' : 'anosSlider-compare').value, 10);
-  const vF     = car.valueAt(anos);
-  const pct    = ((car.preco - vF) / car.preco * 100).toFixed(1);
-  const peso   = parseFloat(car.$seg.value).toFixed(1);
-  const high   = parseFloat(pct) > 40;
-  
-  const zero = car.isZeroKm ? ' Veículo Zero KM: depreciação imediata na saída da concessionária considerada.' : '';
-  const badgeHTML = `<span class="rate-badge historical" style="background:rgba(232,255,71,.1);border-color:rgba(232,255,71,.3);color:var(--accent);">📊 V4: Resiliência + Elasticidade</span>`;
-
-  el.innerHTML = `
-    <strong style="color:var(--text)">${car.marcaNome} ${car.modeloNome}</strong>
-    · Nível de Resiliência <strong>${car.profile.label}</strong> (IRm: ${car.profile.irm}).<br>
-    Segmento com peso <strong>${peso}</strong>. Fator projetado com <strong>${car.kmAnual.toLocaleString('pt-BR')} km/ano</strong>.
-    Após <strong>${anosLbl(anos)}</strong>: estimado em <strong style="color:var(--text)">${fmt(vF)}</strong>
-    — perda total de <strong style="color:${high?'var(--red)':'var(--green)'}">${pct}%</strong>.
-    ${high?'⚠ Acima da média.':'✓ Dentro da média histórica.'}${zero}
-    <br>${badgeHTML}`;
 }
 
 /* ════════════════════════════════════════════
-   CarState Class (Motor V4)
+   CarState: um formulário + o cálculo V5
 ════════════════════════════════════════════ */
 class CarState {
   constructor(id) {
-    this.id         = id;
-    this.preco      = 0;
-    this.anoVeiculo = 0;
-    this.isZeroKm   = false;
-    this.marcaNome  = '';
-    this.modeloNome = '';
-    this.profile    = null;
-    this.ready      = false;
-    this.modelosData = []; 
+    this.id          = id;
+    this.pedido      = 0;     // número do último pedido; resposta de pedido antigo é ignorada
+    this.modelos     = [];
+    this.modeloCod   = '';
+    this.anos        = [];
+    this._limparVeiculo();
 
-    this.$tipo        = document.getElementById(`tipo-${id}`);
-    this.$marca       = document.getElementById(`marca-${id}`);
-    this.$modelo      = document.getElementById(`modelo-${id}`);
-    this.$modeloInput = document.getElementById(`modelo-${id}-input`);
-    this.$autoList    = document.getElementById(`dl-modelo-${id}`);
-    this.$ano         = document.getElementById(`ano-${id}`);
-    this.$fipe        = document.getElementById(`fipe-${id}`);
-    this.$km          = document.getElementById(`km-${id}`);
-    this.$seg         = document.getElementById(`seg-${id}`);
-    this.$btn         = document.getElementById(`btn-${id}`);
-    this.$loading     = document.getElementById(`loading-${id}`);
-    this.$msg         = document.getElementById(`loadingMsg-${id}`);
-    this.$profile     = document.getElementById(`profileTag-${id}`);
+    this.$tipo     = $(`tipo-${id}`);
+    this.$marca    = $(`marca-${id}`);
+    this.$modelo   = $(`modelo-${id}`);
+    this.$lista    = $(`lista-${id}`);
+    this.$ano      = $(`ano-${id}`);
+    this.$fipe     = $(`fipe-${id}`);
+    this.$km       = $(`km-${id}`);
+    this.$taxa     = $(`taxa-${id}`);
+    this.$btn      = $(`btn-${id}`);
+    this.$loading  = $(`loading-${id}`);
+    this.$msg      = $(`loadingMsg-${id}`);
+    this.$erro     = $(`erro-${id}`);
+    this.$profile  = $(`profileTag-${id}`);
+    this.$atalhos  = $(`atalhos-${id}`);
 
-    fillTipo(this.$tipo);
+    TIPOS.forEach(({ v, l }) => this.$tipo.appendChild(new Option(l, v)));
+    this.$km.value = CAL.kmRef;
 
-    this.$tipo.addEventListener('change',   () => this.loadMarcas());
-    this.$marca.addEventListener('change',  () => this.loadModelos());
-    this.$modelo.addEventListener('change', () => this.loadAnos());
-    
-    // Recalcula o gráfico caso o usuário altere a KM ou o Segmento após a consulta
-    const reRender = () => { if (this.ready) this._onParamChange(); };
-    this.$km.addEventListener('input', reRender);
-    this.$seg.addEventListener('change', reRender);
+    this.$tipo.addEventListener('change',  () => this.loadMarcas());
+    this.$marca.addEventListener('change', () => this.loadModelos());
+    this.$ano.addEventListener('change',   () => this._invalidar());
+    this.$btn.addEventListener('click',    () => this.consultar());
+    this.$atalhos.addEventListener('click', e => {
+      const alvo = e.target.closest('[data-marca]');
+      if (alvo) this._aplicarAtalho(alvo.dataset.marca);
+    });
 
-    // Lógica do Custom Autocomplete
-    if (this.$modeloInput) {
-      this.$modeloInput.addEventListener('input', (e) => this.renderAutoList(e.target.value));
-      this.$modeloInput.addEventListener('focus', () => {
-        this.$modeloInput.value = '';
-        this.renderAutoList('');
-      });
-      document.addEventListener('click', (e) => {
-        if (this.$autoList && !this.$modeloInput.contains(e.target) && !this.$autoList.contains(e.target)) {
-          this.$autoList.classList.remove('show');
-        }
-      });
-    }
+    this.$km.addEventListener('input',  () => this._recalcular());
+    this.$km.addEventListener('change', () => { this.$km.value = this.kmAnual; });
 
+    this._ligarLista();
     this.loadMarcas();
   }
 
-  _onParamChange() {
-    if      (this.id === 'single')  renderSingle();
-    else if (this.id === 'a' || this.id === 'b') renderCompare();
-  }
+  get nome() { return `${this.marcaNome} ${this.modeloNome}`; }
 
   get kmAnual() {
     const v = parseInt(this.$km.value, 10);
-    return (!isNaN(v) && v >= 0) ? v : 12000;
+    return isNaN(v) ? CAL.kmRef : Math.min(Math.max(v, 0), 200000);
   }
 
-  _setLoading(msg) {
-    this.$loading.style.display = 'flex';
-    this.$msg.textContent = msg;
-    this.$btn.disabled = true;
-  }
-  _clearLoading() {
-    this.$loading.style.display = 'none';
-    this.$btn.disabled = false;
-  }
-
-  renderAutoList(filtro) {
-    if (!this.$autoList || !this.modelosData.length) return;
-    this.$autoList.innerHTML = '';
-    const termo = filtro.toLowerCase();
-    
-    const filtrados = this.modelosData.filter(m => m.nome.toLowerCase().includes(termo));
-    
-    filtrados.forEach(m => {
-      const div = document.createElement('div');
-      div.className = 'autocomplete-item';
-      div.textContent = m.nome;
-      div.onclick = () => {
-        this.$modeloInput.value = m.nome;
-        this.$modelo.value = m.codigo;
-        this.$autoList.classList.remove('show');
-        this.$modelo.dispatchEvent(new Event('change'));
-      };
-      this.$autoList.appendChild(div);
+  /* ─── Lista de modelos com busca ─── */
+  _ligarLista() {
+    this.$modelo.addEventListener('focus', () => { this.$modelo.select(); this._mostrarLista(''); });
+    this.$modelo.addEventListener('click', () => { if (this.$lista.hidden) this._mostrarLista(''); });
+    this.$modelo.addEventListener('input', () => {
+      // texto alterado = nenhum modelo escolhido, até a pessoa escolher de novo
+      if (this.modeloCod) { this.pedido++; this.modeloCod = ''; this._resetAno(); }
+      this._mostrarLista(this.$modelo.value);
     });
-    
-    if (filtrados.length > 0) {
-      this.$autoList.classList.add('show');
-    } else {
-      this.$autoList.classList.remove('show');
-    }
+    this.$modelo.addEventListener('keydown', e => {
+      const itens = [...this.$lista.querySelectorAll('[role=option]')];
+      const atual = itens.findIndex(i => i.classList.contains('ativo'));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (this.$lista.hidden) { this._mostrarLista(this.modeloCod ? '' : this.$modelo.value); return; }
+        if (!itens.length) return;
+        const novo = e.key === 'ArrowDown' ? (atual + 1) % itens.length : (atual <= 0 ? itens.length : atual) - 1;
+        if (atual >= 0) { itens[atual].classList.remove('ativo'); itens[atual].setAttribute('aria-selected', 'false'); }
+        itens[novo].classList.add('ativo');
+        itens[novo].setAttribute('aria-selected', 'true');
+        itens[novo].scrollIntoView({ block:'nearest' });
+        this.$modelo.setAttribute('aria-activedescendant', itens[novo].id);
+      } else if (e.key === 'Enter' && !this.$lista.hidden) {
+        e.preventDefault();
+        const alvo = itens[atual] || (itens.length === 1 ? itens[0] : null);
+        if (alvo) this._escolherModelo(alvo.dataset.cod);
+      } else if (e.key === 'Escape' || e.key === 'Tab') {
+        this._fecharLista();
+      }
+    });
+    this.$lista.addEventListener('mousedown', e => e.preventDefault()); // mantém o foco no campo
+    this.$lista.addEventListener('click', e => {
+      const item = e.target.closest('[data-cod]');
+      if (item) this._escolherModelo(item.dataset.cod);
+    });
+    this.$modelo.addEventListener('blur', () => this._fecharLista());
   }
 
-  _resetModelo() {
-    this.$modelo.innerHTML = '<option value="">Selecione a marca</option>';
-    this.$modelo.disabled  = true;
-    this.modelosData = [];
-    if (this.$modeloInput) {
-      this.$modeloInput.value = '';
-      this.$modeloInput.disabled = true;
-      this.$modeloInput.placeholder = 'Selecione a marca primeiro...';
-      if(this.$autoList) this.$autoList.innerHTML = '';
-    }
-    this._resetAno();
+  _mostrarLista(filtro) {
+    if (!this.modelos.length) return;
+    const termos = palavras(filtro);
+    const achados = this.modelos.filter(m => termos.every(t => m.busca.includes(t)));
+    this.$lista.innerHTML = achados.length
+      ? achados.map((m, i) => `<div class="autocomplete-item" role="option" aria-selected="false" id="op-${this.id}-${i}" data-cod="${esc(m.codigo)}">${esc(m.nome)}</div>`).join('')
+      : '<div class="autocomplete-vazio">Nenhum modelo encontrado</div>';
+    this.$lista.hidden = false;
+    this.$lista.scrollTop = 0;
+    this.$modelo.setAttribute('aria-expanded', 'true');
+    this.$modelo.removeAttribute('aria-activedescendant');
   }
-  _resetAno() {
-    this.$ano.innerHTML = '<option value="">Selecione o modelo</option>';
-    this.$ano.disabled  = true;
-    this.$fipe.value    = '';
-    this.ready  = false;
-    this.profile = null;
+
+  _fecharLista() {
+    this.$lista.hidden = true;
+    this.$modelo.setAttribute('aria-expanded', 'false');
+    this.$modelo.removeAttribute('aria-activedescendant');
+  }
+
+  _escolherModelo(cod) {
+    const m = this.modelos.find(x => String(x.codigo) === String(cod));
+    if (!m) return;
+    this.modeloCod = String(m.codigo);
+    this.$modelo.value = m.nome;
+    this._fecharLista();
+    this.loadAnos();
+  }
+
+  _aplicarAtalho(palavra) {
+    const op = [...this.$marca.options].find(o => palavras(o.text).includes(palavra));
+    if (!op) return;
+    this.$marca.value = op.value;
+    this.loadModelos();
+  }
+
+  /* ─── Estado da tela ─── */
+  _limparVeiculo() {
+    this.ready = false; this.preco = 0; this.anoVeiculo = 0; this.anoBase = 0; this.isZeroKm = false;
+    this.tipo = 'carros'; this.marcaNome = ''; this.modeloNome = ''; this.mesRef = '';
+    this.premium = false; this.pontos = []; this.nivel = null;
+  }
+
+  // Mudou a escolha depois de consultar: o resultado antigo sai da tela
+  _invalidar() {
+    this.pedido++;
+    this._limparVeiculo();
+    this.$fipe.value = '';
+    this.$taxa.value = '';
     this.$profile.className   = 'profile-tag';
     this.$profile.textContent = '—';
+    this._carregando(false);
+    this._erro('');
+    renderTela(this.id);
   }
 
+  _recalcular() { if (this.ready) renderTela(this.id); }
+
+  _carregando(msg) {
+    this.$loading.style.display = msg ? 'flex' : 'none';
+    this.$msg.textContent = msg || '';
+    this.$btn.disabled = !!msg;
+  }
+
+  _erro(texto, repetir) {
+    this.$erro.textContent = texto;
+    this.$erro.hidden = !texto;
+    if (texto && repetir) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'link-btn'; b.textContent = 'Tentar de novo';
+      b.addEventListener('click', repetir);
+      this.$erro.append(' ', b);
+    }
+  }
+
+  _resetModelo(dica) {
+    this.modelos = []; this.modeloCod = '';
+    this.$modelo.value = ''; this.$modelo.disabled = true; this.$modelo.placeholder = dica;
+    this.$lista.innerHTML = ''; this._fecharLista();
+    this._resetAno();
+  }
+
+  _resetAno(dica = 'Selecione o modelo') {
+    this.anos = [];
+    this.$ano.innerHTML = '';
+    this.$ano.appendChild(new Option(dica, ''));
+    this.$ano.disabled = true;
+    this._invalidar();
+  }
+
+  /* ─── Carregamento em cadeia: marcas → modelos → anos → preço ─── */
   async loadMarcas() {
     const tipo = this.$tipo.value;
     this.$marca.innerHTML = '<option value="">Carregando...</option>';
-    this._resetModelo();
+    this.$marca.disabled  = true;
+    this.$km.disabled = tipo !== 'carros'; // só há medida do efeito do km para carros
+    $(`nota-${this.id}`).hidden = tipo === 'carros';
+    this._resetModelo('Selecione a marca primeiro...');
+    const n = this.pedido;
     try {
-      const d = await (await fetch(`${API}/${tipo}/marcas`)).json();
+      const d = await buscar(`/${tipo}/marcas`);
+      if (n !== this.pedido) return;
       this.$marca.innerHTML = '<option value="">Selecione a marca</option>';
       d.forEach(m => this.$marca.appendChild(new Option(m.nome, m.codigo)));
-    } catch { this.$marca.innerHTML = '<option value="">Erro ao carregar</option>'; }
+      this.$marca.disabled = false;
+      // Só mostra atalhos de marcas que existem neste tipo de veículo
+      const nomes = d.map(m => palavras(m.nome));
+      let algum = false;
+      this.$atalhos.querySelectorAll('[data-marca]').forEach(b => {
+        b.hidden = !nomes.some(p => p.includes(b.dataset.marca));
+        algum = algum || !b.hidden;
+      });
+      this.$atalhos.hidden = !algum;
+    } catch (e) {
+      if (n !== this.pedido) return;
+      this.$marca.innerHTML = '<option value="">Marcas indisponíveis</option>';
+      this._erro(e.message, () => this.loadMarcas());
+    }
   }
 
   async loadModelos() {
-    if (!this.$marca.value) return;
-    this.$modelo.disabled = false;
-    if (this.$modeloInput) {
-      this.$modeloInput.disabled = false;
-      this.$modeloInput.placeholder = 'Carregando modelos...';
-    }
-    this._resetAno();
+    const marca = this.$marca.value;
+    this._resetModelo(marca ? 'Carregando modelos...' : 'Selecione a marca primeiro...');
+    if (!marca) return;
+    const n = this.pedido;
     try {
-      const tipo = this.$tipo.value;
-      const d = await (await fetch(`${API}/${tipo}/marcas/${this.$marca.value}/modelos`)).json();
-      
-      this.modelosData = d.modelos;
-      this.$modelo.innerHTML = '<option value="">Selecione o modelo</option>';
-      d.modelos.forEach(m => this.$modelo.appendChild(new Option(m.nome, m.codigo)));
-      
-      this.renderAutoList(''); 
-      if (this.$modeloInput) this.$modeloInput.placeholder = 'Digite ou selecione o modelo...';
-    } catch { 
-      this.$modelo.innerHTML = '<option value="">Erro ao carregar</option>'; 
-      if (this.$modeloInput) this.$modeloInput.placeholder = 'Erro de conexão';
+      const d = await buscar(`/${this.$tipo.value}/marcas/${marca}/modelos`);
+      if (n !== this.pedido) return;
+      this.modelos = d.modelos.map(m => ({ ...m, busca: palavras(m.nome).join(' ') }));
+      this.$modelo.disabled = false;
+      this.$modelo.placeholder = 'Digite ou selecione o modelo...';
+    } catch (e) {
+      if (n !== this.pedido) return;
+      this.$modelo.placeholder = 'Modelos indisponíveis';
+      this._erro(e.message, () => this.loadModelos());
     }
   }
 
   async loadAnos() {
-    if (!this.$marca.value || !this.$modelo.value) return;
-    this.$ano.disabled = false;
-    this.$ano.innerHTML = '<option value="">Carregando...</option>';
-    this.$fipe.value = '';
+    if (!this.$marca.value || !this.modeloCod) return;
+    this._resetAno('Carregando...');
+    const n = this.pedido;
     try {
-      const tipo = this.$tipo.value;
-      const d = await (await fetch(`${API}/${tipo}/marcas/${this.$marca.value}/modelos/${this.$modelo.value}/anos`)).json();
+      const d = await buscar(`/${this.$tipo.value}/marcas/${this.$marca.value}/modelos/${this.modeloCod}/anos`);
+      if (n !== this.pedido) return;
+      this.anos = d.map(a => String(a.codigo));
       this.$ano.innerHTML = '<option value="">Selecione o ano</option>';
-      d.forEach(a => {
-        const isZero = String(a.codigo).startsWith(ZERO);
-        this.$ano.appendChild(new Option(isZero ? `${a.nome} — ⚡ Zero KM` : a.nome, a.codigo));
+      // Zero km primeiro, depois do mais novo para o mais antigo
+      [...d].sort((x, y) => parseInt(y.codigo, 10) - parseInt(x.codigo, 10)).forEach(a => {
+        const zero = String(a.codigo).startsWith(ZERO);
+        this.$ano.appendChild(new Option(zero ? a.nome.replace(ZERO, '⚡ Zero km') : a.nome, a.codigo));
       });
-    } catch { this.$ano.innerHTML = '<option value="">Erro ao carregar</option>'; }
+      this.$ano.disabled = false;
+    } catch (e) {
+      if (n !== this.pedido) return;
+      this.$ano.innerHTML = '<option value="">Anos indisponíveis</option>';
+      this._erro(e.message, () => this.loadAnos());
+    }
   }
 
   async consultar() {
-    const { value: marcaCod } = this.$marca;
-    const { value: modeloCod } = this.$modelo;
-    const { value: anoCod }   = this.$ano;
-    if (!marcaCod || !modeloCod || !anoCod) {
-      alert(`Selecione marca, modelo e ano.`);
+    const marca = this.$marca.value, ano = this.$ano.value, tipo = this.$tipo.value;
+    if (!marca || !this.modeloCod || !ano) {
+      this._erro(`Falta escolher ${!marca ? 'a marca' : !this.modeloCod ? 'o modelo na lista' : 'o ano'}.`);
+      (!marca ? this.$marca : !this.modeloCod ? this.$modelo : this.$ano).focus();
       return;
     }
-    this._setLoading('Consultando FIPE...');
+    this._invalidar();
+    this._carregando('Consultando a tabela FIPE...');
+    const n = this.pedido;
     try {
-      const tipo = this.$tipo.value;
-      const d    = await (await fetch(`${API}/${tipo}/marcas/${marcaCod}/modelos/${modeloCod}/anos/${anoCod}`)).json();
-      this.preco      = parseFloat(d.Valor.replace('R$','').replace(/\./g,'').replace(',','.').trim());
-      this.anoVeiculo = parseInt(d.AnoModelo, 10);
-      this.isZeroKm   = String(anoCod).startsWith(ZERO);
-      this.marcaNome  = this.$marca.options[this.$marca.selectedIndex]?.text ?? '';
-      this.modeloNome = this.$modelo.options[this.$modelo.selectedIndex]?.text ?? '';
-      this.profile    = getProfile(this.marcaNome);
+      const base = `/${tipo}/marcas/${marca}/modelos/${this.modeloCod}/anos/`;
+      const refs = this._anosParaMedir(ano);
+      // O preço é obrigatório; os anos mais velhos só refinam o cálculo e podem falhar
+      const [d, ...velhos] = await Promise.all([
+        buscar(base + ano),
+        ...refs.map(r => buscar(base + r.codigo).catch(() => null)),
+      ]);
+      if (n !== this.pedido) return;
+      const preco = lerPreco(d);
+      if (!preco) throw new Error('A FIPE não informou o preço deste veículo.');
+
+      this.preco      = preco;
+      this.tipo       = tipo;
+      this.isZeroKm   = ano.startsWith(ZERO);
+      this.anoVeiculo = this.isZeroKm ? 0 : parseInt(d.AnoModelo, 10);
+      this.mesRef     = String(d.MesReferencia || '').trim();
+      this.anoBase    = parseInt((this.mesRef.match(/\d{4}/) || [])[0], 10) || new Date().getFullYear();
+      this.marcaNome  = this.$marca.selectedOptions[0].text;
+      this.modeloNome = this.$modelo.value;
+      this.premium    = tipo === 'carros' && ehPremium(this.marcaNome);
+      this.pontos     = refs.map((r, i) => ({ ...r, preco: lerPreco(velhos[i]) })).filter(p => p.preco);
+      this.nivel      = this._calcularNivel();
       this.ready      = true;
 
       this.$fipe.value = d.Valor;
-      this.$profile.className   = `profile-tag ${this.profile.key}`;
-      this.$profile.textContent = this.profile.label;
-
-      this._clearLoading();
-
-      if (this.id === 'single') {
-        document.getElementById('emptyS').style.display  = 'none';
-        document.getElementById('activeS').style.display = 'block';
-        renderSingle();
-      } else {
-        document.getElementById('emptyC').style.display  = 'none';
-        document.getElementById('activeC').style.display = 'block';
-        renderCompare();
-      }
-    } catch {
-      this._clearLoading();
-      this.$fipe.value = 'Tente novamente';
-      // Troca o texto do botão temporariamente para avisar o usuário
-      const btnOriginal = this.$btn.textContent;
-      this.$btn.textContent = 'Erro no servidor FIPE. Tente em instantes.';
-      this.$btn.style.backgroundColor = 'var(--red)';
-      setTimeout(() => {
-        this.$btn.textContent = btnOriginal;
-        this.$btn.style.backgroundColor = '';
-      }, 4000);
+      this.$profile.className   = `profile-tag ${this.nivel.key}`;
+      this.$profile.textContent = this.nivel.label;
+      this.$taxa.value = `${fmtPct((1 - Math.exp(-this._perdaTempo(MAX_YR) / MAX_YR)) * 100)}% ao ano`;
+      this._carregando(false);
+      renderTela(this.id);
+    } catch (e) {
+      if (n !== this.pedido) return;
+      this._carregando(false);
+      this._erro(e.message, () => this.consultar());
     }
   }
 
-  /* ─── LÓGICA MATEMÁTICA V4 (CORRIGIDA) ─── */
+  /* ─── CÁLCULO V5 ───────────────────────────────────────────────────
+     Ideia: hoje, quanto vale na FIPE o MESMO modelo com alguns anos a mais?
+     Essa diferença, misturada com a média do mercado, vira a projeção.
+     Resultado em preços de hoje, sem inflação.  */
+
+  get idade() { return Math.max(this.anoBase - this.anoVeiculo, 0); }
+
+  // Escolhe os anos-modelo que servem de medida: até 5 anos mais velho e,
+  // para zero km, também o carro de 1 ano de uso
+  _anosParaMedir(anoCod) {
+    const [ano, comb] = anoCod.split('-');
+    const usados = this.anos
+      .filter(c => !c.startsWith(ZERO) && c.split('-')[1] === comb)
+      .map(codigo => ({ codigo, ano: parseInt(codigo, 10) }))
+      .sort((x, y) => y.ano - x.ano);
+    if (!usados.length) return [];
+    const partida = ano === ZERO ? usados[0].ano : parseInt(ano, 10);
+    const maisVelhos = usados.map(u => ({ ...u, n: partida - u.ano })).filter(u => u.n >= 1 && u.n <= MAX_YR);
+    const longe = maisVelhos[maisVelhos.length - 1];
+    const perto = ano === ZERO && maisVelhos.find(u => u.n === 1);
+    return [...new Set([perto, longe].filter(Boolean))];
+  }
+
+  _mercado(anos) { return perdaMercado(this.tipo, this.isZeroKm ? 0 : this.idade, this.isZeroKm, this.premium, anos); }
+
+  // Mistura a perda medida no modelo com a do mercado, em um trecho de anos
+  _razao(medida, mercado, anos) {
+    const limitada = Math.min(Math.max(medida, 0.005 * anos), 0.30 * anos); // descarta distorções da tabela
+    const peso = CAL.pesoDoModelo * Math.min(anos, 3) / 3;                  // trecho curto conta menos
+    return 1 + peso * (limitada / mercado - 1);
+  }
+
+  // Perda acumulada pelo tempo, sem o efeito do km (em logaritmo)
+  _perdaTempo(anos) {
+    if (anos <= 0) return 0;
+    const medida = p => Math.log(this.preco / p.preco);
+    const perto  = this.isZeroKm ? this.pontos.find(p => p.n === 1) : null;
+    const longe  = this.pontos.find(p => p !== perto);
+    if (!perto) return this._mercado(anos) * (longe ? this._razao(medida(longe), this._mercado(longe.n), longe.n) : 1);
+    const m1     = this._mercado(1);
+    const limite = Math.min(Math.max(medida(perto), 0.02), 0.60);
+    const ano1   = m1 + CAL.pesoDoModelo * (limite - m1);
+    const resto  = longe ? this._razao(medida(longe) - medida(perto), this._mercado(longe.n) - m1, longe.n - 1) : 1;
+    return ano1 + (this._mercado(anos) - m1) * resto;
+  }
+
+  _calcularNivel() {
+    if (!this.pontos.length) return { label:'Média do mercado', key:'media' };
+    const comum = perdaMercado(this.tipo, this.isZeroKm ? 0 : this.idade, this.isZeroKm, false, MAX_YR);
+    return NIVEIS.find(n => this._perdaTempo(MAX_YR) / comum <= n.ate);
+  }
+
+  // Efeito do uso: compara o km acumulado com o de um carro de uso médio
+  fatorKm(anos) {
+    if (this.tipo !== 'carros') return 1;
+    const dezMilKm = (this.kmAnual - CAL.kmRef) * anos / 10000;
+    return Math.min(Math.max(1 - CAL.perdaPor10MilKm * dezMilKm, CAL.kmPiso), CAL.kmTeto);
+  }
+
   valueAt(anos) {
-    if (!this.ready || anos < 0) return null;
-    if (anos === 0) return this.preco; // Ano 0 mantém FIPE original visualmente
+    if (!this.ready) return null;
+    return anos <= 0 ? this.preco : this.preco * Math.exp(-this._perdaTempo(anos)) * this.fatorKm(anos);
+  }
 
-    // 1. Fator Carro Zero (Tombo de concessionária)
-    const alpha = this.isZeroKm ? 0.125 : 0;
-    const valorInicialAjustado = this.preco * (1 - alpha);
+  perdaPct(anos) { return (1 - this.valueAt(anos) / this.preco) * 100; }
 
-    // 2. Coleta de Variáveis
-    const pesoSeg = parseFloat(this.$seg.value) || 1.0;
-    const kmRodado = this.kmAnual;
-    
-    // 3. Elasticidade de Uso (Integrada ao Decaimento Anual)
-    // Em vez de um tombo instantâneo, aceleramos a taxa de depreciação (K)
-    let penalidadeK = 0;
-    if (kmRodado > 12000) {
-      // Fator de uso: 50.000km gera um fator de ~4.16x a média
-      const fatorUso = kmRodado / 12000;
-      
-      // Usamos raiz quadrada para suavizar o impacto em KMs extremos
-      // Multiplicamos pelo peso do segmento (EVs sofrem mais que Populares)
-      penalidadeK = (Math.sqrt(fatorUso) - 1) * (pesoSeg * 0.08); 
-    }
-
-    // 4. Nova Taxa = Base ajustada pela Resiliência da Marca + Penalidade de KM
-    const kAjustado = (K_BASE * (1 - this.profile.irm)) + penalidadeK;
-    
-    // 5. Aplica o decaimento exponencial de forma realista ao longo do tempo (anos)
-    const decaimento = Math.exp(-(kAjustado * anos));
-
-    const vFinal = valorInicialAjustado * decaimento;
-    
-    // Trava de segurança (nunca perde mais que 95% do valor na projeção)
-    return Math.max(vFinal, this.preco * 0.05);
+  // Perda média do mercado para um veículo comum da mesma idade, com uso médio
+  perdaMedia(anos) {
+    return (1 - Math.exp(-perdaMercado(this.tipo, this.isZeroKm ? 0 : this.idade, this.isZeroKm, false, anos))) * 100;
   }
 }
 
-/* ════════════════════════════════════════════
-   INSTANTIATE 3 INDEPENDENT STATE OBJECTS
-════════════════════════════════════════════ */
-const carSingle = new CarState('single');
-const carA      = new CarState('a');
-const carB      = new CarState('b');
+const lerPreco = d => parseFloat(String(d && d.Valor || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
 
 /* ════════════════════════════════════════════
-   RENDER: SINGLE VIEW
+   DESENHO DOS RESULTADOS
 ════════════════════════════════════════════ */
-function renderSingle() {
-  if (!carSingle.ready) return;
-  const anos = parseInt(document.getElementById('anosSlider-single').value, 10);
-  document.getElementById('anosDisplay-single').textContent = anosLbl(anos);
-
-  /* Metrics */
-  const vF   = carSingle.valueAt(anos);
-  const loss = carSingle.preco - vF;
-  const pct  = (loss / carSingle.preco * 100).toFixed(1);
-  
-  document.getElementById('metricsS').innerHTML = `
-    <div class="metric-card s">
-      <p class="mc-lbl">Valor Atual (FIPE)</p>
-      <p class="mc-val ok">${fmt(carSingle.preco)}</p>
-      <p class="mc-sub">${carSingle.isZeroKm?'⚡ Zero KM':`Ano ${carSingle.anoVeiculo}`} · ${carSingle.profile.label}</p>
+function metricasHTML(car, slot, anos) {
+  const vF = car.valueAt(anos);
+  const uso = car.tipo === 'carros' ? `${car.kmAnual.toLocaleString('pt-BR')} km por ano` : 'Uso médio';
+  return `
+    <div class="metric-card ${slot}">
+      <p class="mc-lbl">Valor atual (FIPE)</p>
+      <p class="mc-val ok">${fmt(car.preco)}</p>
+      <p class="mc-sub">${car.isZeroKm ? '⚡ Zero km' : `Ano ${car.anoVeiculo}`}${car.mesRef ? ` · ${esc(car.mesRef)}` : ''}</p>
     </div>
-    <div class="metric-card s">
+    <div class="metric-card ${slot}">
       <p class="mc-lbl">Valor após ${anosLbl(anos)}</p>
       <p class="mc-val warn">${fmt(vF)}</p>
-      <p class="mc-sub">KM Proj: ${carSingle.kmAnual.toLocaleString('pt-BR')}/ano</p>
+      <p class="mc-sub">${uso}</p>
     </div>
-    <div class="metric-card s">
-      <p class="mc-lbl">Perda Total</p>
-      <p class="mc-val danger">-${pct}%</p>
-      <p class="mc-sub">-${fmt(loss)}</p>
+    <div class="metric-card ${slot}">
+      <p class="mc-lbl">Perda total</p>
+      <p class="mc-val danger">-${fmtPct(car.perdaPct(anos))}%</p>
+      <p class="mc-sub">-${fmt(car.preco - vF)}</p>
+      <span class="winner-badge" id="winner-${slot}"></span>
     </div>`;
-
-  /* Bars */
-  renderBarsFor(carSingle, 'barsS', 'barsTitleS', 'single', anos);
-
-  /* Chart */
-  if (chartInstanceSingle) chartInstanceSingle.destroy();
-  document.getElementById('legendS').innerHTML = `
-    <div class="legend-item">
-      <span class="legend-dot" style="background:${PALETTE.single.line}"></span>
-      <span>${carSingle.marcaNome} ${carSingle.modeloNome}</span>
-    </div>`;
-  chartInstanceSingle = new Chart(
-    document.getElementById('chartSingle').getContext('2d'),
-    { type:'line', data:{ labels: CHART_LABELS, datasets:[buildDataset(carSingle,'single',anos)] }, options: chartOptions() }
-  );
-
-  /* Insight */
-  renderInsightFor(carSingle, 'insightS', 'single');
 }
 
-/* ════════════════════════════════════════════
-   RENDER: COMPARE VIEW
-════════════════════════════════════════════ */
+function renderBarsFor(car, contId, titleId, anos) {
+  if (!car.ready) {
+    $(titleId).textContent = '—';
+    $(contId).innerHTML = '<div class="aguardando">Aguardando consulta...</div>';
+    return;
+  }
+  $(titleId).textContent = car.nome;
+  let html = '';
+  for (let i = 1; i <= anos; i++) {
+    const vC  = car.valueAt(i);
+    const pct = vC / car.preco * 100;
+    html += `
+      <div class="bar-row">
+        <span class="bar-year">${car.anoBase + i}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${Math.max(pct, 1).toFixed(1)}%;background:${barClr(pct)}">${pct > 16 ? pct.toFixed(0) + '%' : ''}</div>
+        </div>
+        <span class="bar-loss">-${fmt(car.valueAt(i - 1) - vC)}</span>
+      </div>`;
+  }
+  $(contId).innerHTML = html;
+}
+
+function renderInsightFor(car, elId, anos) {
+  const el = $(elId);
+  if (!car.ready) { el.textContent = 'Consulte o veículo para ver a análise.'; return; }
+  const perda = car.perdaPct(anos);
+  const dif   = perda - car.perdaMedia(anos);
+  const media = { carros:'a média dos carros', motos:'a média das motos', caminhoes:'a média dos caminhões' }[car.tipo]
+    + (car.isZeroKm ? ' zero km' : ' da mesma idade');
+  const comparacao = Math.abs(dif) < 1
+    ? `Fica praticamente igual à ${media.slice(2)}.`
+    : `São ${fmtPct(Math.abs(dif))} pontos percentuais ${dif > 0 ? 'a mais' : 'a menos'} do que ${media}.`;
+  const kmTxt = car.tipo === 'carros' ? ` e ${car.kmAnual.toLocaleString('pt-BR')} km por ano` : '';
+  const p = car.pontos[car.pontos.length - 1];
+  const prova = p
+    ? `Para conferir: hoje o mesmo modelo, ano ${p.ano}, custa <strong>${fmt(p.preco)}</strong> na FIPE.`
+    : 'A FIPE não tem este modelo em anos mais antigos (ou não respondeu), então usamos só a média do mercado.';
+  el.innerHTML = `
+    <strong style="color:var(--text)">${esc(car.nome)}</strong><br>
+    Após <strong>${anosLbl(anos)}</strong>${kmTxt}, a estimativa é de
+    <strong style="color:var(--text)">${fmt(car.valueAt(anos))}</strong>, uma perda de
+    <strong style="color:${dif >= 1 ? 'var(--orange)' : 'var(--green)'}">${fmtPct(perda)}%</strong>.
+    ${comparacao} ${prova}
+    ${car.isZeroKm ? 'O primeiro ano pesa mais porque o veículo deixa de ser zero km.' : ''}
+    ${car.tipo === 'carros' ? '' : 'O km não entra na conta de motos e caminhões.'}`;
+}
+
+function renderSingle() {
+  $('emptyS').hidden  = carSingle.ready;
+  $('activeS').hidden = !carSingle.ready;
+  if (!carSingle.ready) return;
+  const anos = parseInt($('anosSlider-single').value, 10);
+  $('anosDisplay-single').textContent = anosLbl(anos);
+  $('metricsS').innerHTML = metricasHTML(carSingle, 's', anos);
+  renderBarsFor(carSingle, 'barsS', 'barsTitleS', anos);
+  desenharGrafico('chartSingle', 'legendS', [buildDataset(carSingle, 'single', anos)]);
+  renderInsightFor(carSingle, 'insightS', anos);
+}
+
 function renderCompare() {
-  if (!carA.ready && !carB.ready) return;
-  const anos = parseInt(document.getElementById('anosSlider-compare').value, 10);
-  document.getElementById('anosDisplay-compare').textContent = anosLbl(anos);
+  const algum = carA.ready || carB.ready;
+  $('emptyC').hidden  = algum;
+  $('activeC').hidden = !algum;
+  if (!algum) return;
+  const anos = parseInt($('anosSlider-compare').value, 10);
+  $('anosDisplay-compare').textContent = anosLbl(anos);
 
-  /* Metrics A */
-  _renderCompareMetrics(carA, 'metricsA', 'a', anos);
-  _renderCompareMetrics(carB, 'metricsB', 'b', anos);
+  [[carA, 'a', 'A'], [carB, 'b', 'B']].forEach(([car, slot, letra]) => {
+    $(`metrics${letra}`).innerHTML = car.ready
+      ? metricasHTML(car, slot, anos)
+      : `<div class="aguardando">Consulte o Carro ${letra} para ver os dados.</div>`;
+    renderBarsFor(car, `bars-${slot}`, `barsTitle-${slot}`, anos);
+    renderInsightFor(car, `insight-${slot}`, anos);
+  });
 
-  /* Winner badge */
-  document.querySelectorAll('#activeC .winner-badge').forEach(el => el.classList.remove('show'));
   if (carA.ready && carB.ready) {
-    const pA = (carA.preco - carA.valueAt(anos)) / carA.preco;
-    const pB = (carB.preco - carB.valueAt(anos)) / carB.preco;
-    const w  = pA <= pB ? 'winner-a' : 'winner-b';
-    const el = document.getElementById(w);
-    if (el) el.classList.add('show');
+    // Compara o que aparece na tela: diferença menor que 0,1 ponto é empate
+    const pA = Math.round(carA.perdaPct(anos) * 10), pB = Math.round(carB.perdaPct(anos) * 10);
+    const marcar = (slot, txt) => { const el = $(`winner-${slot}`); el.textContent = txt; el.classList.add('show'); };
+    if (pA === pB) { marcar('a', '= Empate'); marcar('b', '= Empate'); }
+    else marcar(pA < pB ? 'a' : 'b', '✓ Menor perda');
   }
 
-  /* Bars */
-  renderBarsFor(carA, 'bars-a', 'barsTitle-a', 'a', anos);
-  renderBarsFor(carB, 'bars-b', 'barsTitle-b', 'b', anos);
-
-  /* Chart */
   const datasets = [];
   if (carA.ready) datasets.push(buildDataset(carA, 'a', anos));
   if (carB.ready) datasets.push(buildDataset(carB, 'b', anos));
-
-  document.getElementById('legendC').innerHTML = datasets.map(ds => `
-    <div class="legend-item">
-      <span class="legend-dot" style="background:${ds.borderColor}"></span>
-      <span>${ds.label}</span>
-    </div>`).join('');
-
-  if (chartInstanceCompare) chartInstanceCompare.destroy();
-  chartInstanceCompare = new Chart(
-    document.getElementById('chartCompare').getContext('2d'),
-    { type:'line', data:{ labels: CHART_LABELS, datasets }, options: chartOptions() }
-  );
-
-  /* Insights */
-  renderInsightFor(carA, 'insight-a', 'a');
-  renderInsightFor(carB, 'insight-b', 'b');
+  desenharGrafico('chartCompare', 'legendC', datasets);
 }
 
-function _renderCompareMetrics(car, colId, slot, anos) {
-  const col = document.getElementById(colId);
-  if (!car.ready) {
-    col.innerHTML = `<div style="padding:14px;color:var(--text3);font-size:12px">Consulte o Carro ${slot.toUpperCase()} para ver os dados.</div>`;
-    return;
-  }
-  const vF   = car.valueAt(anos);
-  const loss = car.preco - vF;
-  const pct  = (loss / car.preco * 100).toFixed(1);
-  
-  col.innerHTML = `
-    <div class="metric-card ${slot}">
-      <p class="mc-lbl">Valor Atual (FIPE)</p>
-      <p class="mc-val ok">${fmt(car.preco)}</p>
-      <p class="mc-sub">${car.isZeroKm?'⚡ Zero KM':`Ano ${car.anoVeiculo}`} · ${car.profile.label}</p>
-    </div>
-    <div class="metric-card ${slot}">
-      <p class="mc-lbl">Valor após ${anosLbl(anos)}</p>
-      <p class="mc-val warn">${fmt(vF)}</p>
-      <p class="mc-sub">KM Proj: ${car.kmAnual.toLocaleString('pt-BR')}/ano</p>
-    </div>
-    <div class="metric-card ${slot}">
-      <p class="mc-lbl">Perda Total</p>
-      <p class="mc-val danger">-${pct}%</p>
-      <p class="mc-sub">-${fmt(loss)}</p>
-      <span class="winner-badge" id="winner-${slot}">✓ Menor perda</span>
-    </div>`;
-}
+function renderTela(id) { if (telaPronta) (id === 'single' ? renderSingle : renderCompare)(); }
+
+/* ─── TRÊS FORMULÁRIOS INDEPENDENTES ─── */
+let telaPronta = false; // evita desenhar antes de os três existirem
+const carSingle = new CarState('single');
+const carA      = new CarState('a');
+const carB      = new CarState('b');
+telaPronta = true;
 
 /* ════════════════════════════════════════════
-   SPA NAVIGATION
+   ABAS
 ════════════════════════════════════════════ */
 let currentView = 'single';
 
 function switchView(id) {
   if (id === currentView) return;
   currentView = id;
-
-  /* Views */
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.getElementById(`view-${id}`).classList.add('active');
-
-  /* Tab buttons */
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  const activeBtn = document.getElementById(`tab-${id}`);
-  activeBtn.classList.add('active');
-
-  /* Slide the pill indicator */
-  positionIndicator(activeBtn);
-
-  /* Re-render if data exists (chart canvas becomes visible → must redraw) */
-  if (id === 'single'  && carSingle.ready)         renderSingle();
-  if (id === 'compare' && (carA.ready || carB.ready)) renderCompare();
+  ['single', 'compare'].forEach(v => {
+    const ativo = v === id;
+    $(`view-${v}`).classList.toggle('active', ativo);
+    $(`tab-${v}`).classList.toggle('active', ativo);
+    $(`tab-${v}`).setAttribute('aria-selected', ativo);
+  });
+  positionIndicator();
+  renderTela(id); // o gráfico precisa ser refeito quando a aba fica visível
 }
 
-function positionIndicator(btn) {
-  const ind  = document.getElementById('tabIndicator');
-  const tabs = document.getElementById('navTabs');
-  
-  const tr   = tabs.getBoundingClientRect();
-  const br   = btn.getBoundingClientRect();
-  
-  ind.style.width  = br.width  + 'px';
-  ind.style.height = br.height + 'px';
-  ind.style.transform = `translate(${br.left - tr.left - 4}px, ${br.top - tr.top - 4}px)`;
+function positionIndicator() {
+  const btn = document.querySelector('.tab-btn.active');
+  const ind = $('tabIndicator');
+  ind.style.width     = btn.offsetWidth + 'px';
+  ind.style.height    = btn.offsetHeight + 'px';
+  ind.style.transform = `translate(${btn.offsetLeft - 4}px, ${btn.offsetTop - 4}px)`;
 }
 
-/* Init indicator on load */
-window.addEventListener('load', () => {
-  positionIndicator(document.getElementById('tab-single'));
-});
-/* Re-position on resize */
-window.addEventListener('resize', () => {
-  const activeBtn = document.querySelector('.tab-btn.active');
-  if (activeBtn) positionIndicator(activeBtn);
-});
+window.addEventListener('load', positionIndicator);
+window.addEventListener('resize', positionIndicator);
+if (document.fonts) document.fonts.ready.then(positionIndicator); // a fonte muda a largura dos botões
 </script>
 </body>
 </html>
