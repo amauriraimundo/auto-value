@@ -442,6 +442,13 @@ input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
   padding:2px 8px;border-radius:4px;margin-top:6px;
 }
 .winner-badge.show{display:inline-block}
+.winner-badge.incerto{color:var(--text);background:var(--bg4);border:1px solid var(--border2)}
+.aviso-ev{
+  grid-column:1/-1;font-size:12px;line-height:1.7;color:var(--text2);
+  background:rgba(255,140,66,.08);border:1px solid rgba(255,140,66,.28);
+  border-radius:var(--r);padding:12px 14px;
+}
+.aviso-ev strong{color:var(--orange)}
 
 /* ═══════════════════════════════════════════════════
    CHART
@@ -941,6 +948,7 @@ footer a{color:var(--accent);text-decoration:none}
       <li><strong>Perda por ano:</strong> comparamos o preço do seu veículo com o do mesmo modelo alguns anos mais velho, na mesma tabela. O resultado vale metade; a outra metade é a média do mercado, que medimos na FIPE de dezembro de 2026.</li>
       <li><strong>Quilometragem:</strong> só para carros. Cada 10 mil km acima ou abaixo de 15 mil km por ano muda o valor em cerca de 1,5%, com base em <a href="https://autopapo.com.br/noticia/seminovos-baixa-quilometragem-preco/" target="_blank" rel="noopener">pesquisa da Mobiauto de 2024</a>.</li>
       <li><strong>Selo Diamante, Ouro, Prata ou Bronze:</strong> mostra se o modelo perde menos ou mais valor do que a média da mesma idade.</li>
+      <li><strong>Carros elétricos:</strong> mostramos uma faixa, porque a previsão erra mais. Em 15 das 21 comparações que fizemos com elétricos, a perda por ano ficou entre 3 pontos abaixo e 6 pontos acima da média do mercado. Aplicamos essa margem à estimativa de cada modelo. As comparações cobrem de 1 a 4 anos, então o quinto ano é menos seguro.</li>
       <li><strong>Limites:</strong> é uma estimativa em preços de hoje, sem inflação. Estado de conservação, região e mudanças no mercado não entram na conta.</li>
     </ul>
   </details>
@@ -977,6 +985,12 @@ const CAL = {
   premium: 0.038,          // perda extra por ano nas marcas de luxo (6 modelos medidos)
   pesoDoModelo: 0.5,       // SUPOSIÇÃO: metade o próprio modelo, metade a média do mercado
 
+  /* Carros elétricos: não há taxa própria, porque ela quase não melhora a previsão
+     (erro médio de 3,7 pontos por ano com a média do mercado). Mostramos uma faixa:
+     em 15 dos 21 trechos medidos, a perda por ano ficou entre 3 pontos abaixo e
+     6 pontos acima da média. Os trechos têm 1 a 4 anos; além disso é extrapolação.  */
+  faixaEletrico: { menos: 0.03, mais: 0.06 },
+
   /* Quilometragem (só carros). A pesquisa Mobiauto/AutoPapo de 2024, com carros
      de 3 anos, achou +4,6% abaixo de 25 mil km e -3,0% acima de 55 mil km, contra
      a faixa de 35 a 55 mil km. Isso dá cerca de 1,5% a cada 10 mil km.
@@ -1000,6 +1014,7 @@ const NIVEIS = [
 
 /* "GM - Chevrolet" → ["GM","CHEVROLET"]: compara palavras inteiras, sem acento */
 const palavras  = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+const ehEletrico = combustivel => palavras(combustivel).join(' ') === 'ELETRICO'; // híbrido não entra
 const ehPremium = marca => palavras(marca).some(p => MARCAS_PREMIUM.includes(p));
 
 /* Perda acumulada média do mercado (em logaritmo, para poder somar os anos) */
@@ -1016,6 +1031,9 @@ function perdaMercado(tipo, idade, zeroKm, premium, anos) {
 /* ─── FORMAT ─── */
 const fmt     = v => v.toLocaleString('pt-BR', { style:'currency', currency:'BRL', maximumFractionDigits:0 });
 const fmtPct  = v => v.toLocaleString('pt-BR', { minimumFractionDigits:1, maximumFractionDigits:1 });
+const fmtMil  = v => `R$ ${Math.round(v / 1000).toLocaleString('pt-BR')} mil`;
+// "R$ 71 a 115 mil", sem quebrar a linha entre o número e o "mil"
+const fmtFaixa = f => fmtMil(f.min).replace(" mil", "") + ` a <span style="white-space:nowrap">${fmtMil(f.max).slice(3)}</span>`;
 const esc     = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const barClr  = p => p > 65 ? '#4dff91' : p > 45 ? '#ff8c42' : '#ff4d4d';
 const anosLbl = n => n === 1 ? '1 ano' : `${n} anos`;
@@ -1061,9 +1079,10 @@ const PALETTE = {
 
 const CHART_LABELS = Array.from({ length: MAX_YR + 1 }, (_, i) => i === 0 ? 'Hoje' : `+${i}a`);
 
-function buildDataset(car, slot, anos) {
+// Linha da estimativa e, nos elétricos, a faixa sombreada em volta dela
+function buildDatasets(car, slot, anos) {
   const pal = PALETTE[slot];
-  return {
+  const linha = {
     label:                car.nome,
     data:                 CHART_LABELS.map((_, i) => Math.round(car.valueAt(i))),
     borderColor:          pal.line,
@@ -1073,9 +1092,16 @@ function buildDataset(car, slot, anos) {
     pointBackgroundColor: ctx => ctx.dataIndex === anos ? pal.line : pal.line + '99',
     pointBorderColor:     ctx => ctx.dataIndex === anos ? '#0b0d12' : 'transparent',
     pointBorderWidth:     2,
-    fill:    true,
+    fill:    !car.eletrico,
     tension: .35,
   };
+  if (!car.eletrico) return [linha];
+  const borda = (chave, fill) => ({
+    label:'', faixa:true, data: CHART_LABELS.map((_, i) => Math.round(i ? car.faixa(i)[chave] : car.preco)),
+    borderColor: pal.line + '66', borderWidth:1, borderDash:[4, 4], pointRadius:0, pointHoverRadius:0,
+    backgroundColor: pal.line + '1f', fill, tension:.35,
+  });
+  return [linha, borda('max', '+1'), borda('min', false)]; // '+1' pinta até a borda de baixo
 }
 
 function chartOptions() {
@@ -1088,6 +1114,7 @@ function chartOptions() {
       tooltip:{
         backgroundColor:'#1a1e2a', borderColor:'rgba(255,255,255,.09)',
         borderWidth:1, titleColor:'#8b93a8', bodyColor:'#f0f2f8', padding:10,
+        filter: item => !item.dataset.faixa,
         callbacks:{ label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` }
       }
     },
@@ -1103,10 +1130,10 @@ function chartOptions() {
 }
 
 function desenharGrafico(canvasId, legendId, datasets) {
-  $(legendId).innerHTML = datasets.map(ds => `
+  $(legendId).innerHTML = datasets.filter(ds => !ds.faixa).map(ds => `
     <div class="legend-item">
       <span class="legend-dot" style="background:${ds.borderColor}"></span>
-      <span>${esc(ds.label)}</span>
+      <span>${esc(ds.label)}${datasets[datasets.indexOf(ds) + 1]?.faixa ? ' (área sombreada: faixa provável)' : ''}</span>
     </div>`).join('');
   if (typeof Chart === 'undefined') return; // sem a biblioteca, os números e as barras continuam
   if (graficos[canvasId]) {
@@ -1247,7 +1274,7 @@ class CarState {
   _limparVeiculo() {
     this.ready = false; this.preco = 0; this.anoVeiculo = 0; this.anoBase = 0; this.isZeroKm = false;
     this.tipo = 'carros'; this.marcaNome = ''; this.modeloNome = ''; this.mesRef = '';
-    this.premium = false; this.pontos = []; this.nivel = null;
+    this.premium = false; this.eletrico = false; this.pontos = []; this.nivel = null;
   }
 
   // Mudou a escolha depois de consultar: o resultado antigo sai da tela
@@ -1398,6 +1425,7 @@ class CarState {
       this.marcaNome  = this.$marca.selectedOptions[0].text;
       this.modeloNome = this.$modelo.value;
       this.premium    = tipo === 'carros' && ehPremium(this.marcaNome);
+      this.eletrico   = tipo === 'carros' && ehEletrico(d.Combustivel);
       this.pontos     = refs.map((r, i) => ({ ...r, preco: lerPreco(velhos[i]) })).filter(p => p.preco);
       this.nivel      = this._calcularNivel();
       this.ready      = true;
@@ -1479,6 +1507,18 @@ class CarState {
     return anos <= 0 ? this.preco : this.preco * Math.exp(-this._perdaTempo(anos)) * this.fatorKm(anos);
   }
 
+  // Só para elétricos: menor e maior valor provável, somando e tirando pontos da perda por ano
+  faixa(anos) {
+    if (!this.ready || !this.eletrico || anos <= 0) return null;
+    const taxa  = 1 - Math.exp(-this._perdaTempo(anos) / anos);
+    const valor = t => Math.min(this.preco * (1 - Math.min(Math.max(t, 0), 0.60)) ** anos * this.fatorKm(anos), this.preco);
+    const centro = this.valueAt(anos);
+    const min = Math.min(valor(taxa + CAL.faixaEletrico.mais), centro);
+    const max = Math.max(valor(taxa - CAL.faixaEletrico.menos), centro);
+    const perda = v => (1 - v / this.preco) * 100;
+    return { min, max, perdaMin: perda(max), perdaMax: perda(min) };
+  }
+
   perdaPct(anos) { return (1 - this.valueAt(anos) / this.preco) * 100; }
 
   // Perda média do mercado para um veículo comum da mesma idade, com uso médio
@@ -1495,6 +1535,7 @@ const lerPreco = d => parseFloat(String(d && d.Valor || '').replace(/[^\d,]/g, '
 function metricasHTML(car, slot, anos) {
   const vF = car.valueAt(anos);
   const uso = car.tipo === 'carros' ? `${car.kmAnual.toLocaleString('pt-BR')} km por ano` : 'Uso médio';
+  const fx  = car.faixa(anos); // só elétricos têm faixa
   return `
     <div class="metric-card ${slot}">
       <p class="mc-lbl">Valor atual (FIPE)</p>
@@ -1503,15 +1544,18 @@ function metricasHTML(car, slot, anos) {
     </div>
     <div class="metric-card ${slot}">
       <p class="mc-lbl">Valor após ${anosLbl(anos)}</p>
-      <p class="mc-val warn">${fmt(vF)}</p>
-      <p class="mc-sub">${uso}</p>
+      <p class="mc-val warn">${fx ? fmtFaixa(fx) : fmt(vF)}</p>
+      <p class="mc-sub">${fx ? `Estimativa central: ${fmt(vF)} · ` : ''}${uso}</p>
     </div>
     <div class="metric-card ${slot}">
       <p class="mc-lbl">Perda total</p>
-      <p class="mc-val danger">-${fmtPct(car.perdaPct(anos))}%</p>
-      <p class="mc-sub">-${fmt(car.preco - vF)}</p>
+      <p class="mc-val danger">${fx ? `-${fx.perdaMin.toFixed(0)}% a -${fx.perdaMax.toFixed(0)}%` : `-${fmtPct(car.perdaPct(anos))}%`}</p>
+      <p class="mc-sub">${fx ? `Estimativa central: -${fmtPct(car.perdaPct(anos))}% · ` : ''}-${fmt(car.preco - vF)}</p>
       <span class="winner-badge" id="winner-${slot}"></span>
-    </div>`;
+    </div>${fx ? `
+    <p class="aviso-ev"><strong>🔋 Carro elétrico: previsão menos certa.</strong>
+      O preço dos elétricos varia muito de um modelo para outro, por isso mostramos uma faixa e não um valor só.
+      Novos cortes de preço nos elétricos zero km podem derrubar o valor abaixo dela.</p>` : ''}`;
 }
 
 function renderBarsFor(car, contId, titleId, anos) {
@@ -1557,6 +1601,7 @@ function renderInsightFor(car, elId, anos) {
     Após <strong>${anosLbl(anos)}</strong>${kmTxt}, a estimativa é de
     <strong style="color:var(--text)">${fmt(car.valueAt(anos))}</strong>, uma perda de
     <strong style="color:${dif >= 1 ? 'var(--orange)' : 'var(--green)'}">${fmtPct(perda)}%</strong>.
+    ${car.eletrico ? `Pode ficar entre <strong>${fmtMil(car.faixa(anos).min)}</strong> e <strong>${fmtMil(car.faixa(anos).max)}</strong>.` : ''}
     ${comparacao} ${prova}
     ${car.isZeroKm ? 'O primeiro ano pesa mais porque o veículo deixa de ser zero km.' : ''}
     ${car.tipo === 'carros' ? '' : 'O km não entra na conta de motos e caminhões.'}`;
@@ -1570,7 +1615,7 @@ function renderSingle() {
   $('anosDisplay-single').textContent = anosLbl(anos);
   $('metricsS').innerHTML = metricasHTML(carSingle, 's', anos);
   renderBarsFor(carSingle, 'barsS', 'barsTitleS', anos);
-  desenharGrafico('chartSingle', 'legendS', [buildDataset(carSingle, 'single', anos)]);
+  desenharGrafico('chartSingle', 'legendS', buildDatasets(carSingle, 'single', anos));
   renderInsightFor(carSingle, 'insightS', anos);
 }
 
@@ -1593,14 +1638,22 @@ function renderCompare() {
   if (carA.ready && carB.ready) {
     // Compara o que aparece na tela: diferença menor que 0,1 ponto é empate
     const pA = Math.round(carA.perdaPct(anos) * 10), pB = Math.round(carB.perdaPct(anos) * 10);
-    const marcar = (slot, txt) => { const el = $(`winner-${slot}`); el.textContent = txt; el.classList.add('show'); };
-    if (pA === pB) { marcar('a', '= Empate'); marcar('b', '= Empate'); }
+    const marcar = (slot, txt, incerto) => {
+      const el = $(`winner-${slot}`); el.textContent = txt; el.classList.add('show'); el.classList.toggle('incerto', !!incerto);
+    };
+    // Com elétrico na comparação, só há vencedor quando as faixas não se cruzam
+    const lim = c => { const f = c.faixa(anos), p = c.perdaPct(anos); return f ? [f.perdaMin, f.perdaMax] : [p, p]; };
+    const [a0, a1] = lim(carA), [b0, b1] = lim(carB);
+    if ((carA.eletrico || carB.eletrico) && a0 <= b1 && b0 <= a1) {
+      marcar('a', 'Sem vencedor claro', true); marcar('b', 'Sem vencedor claro', true);
+    }
+    else if (pA === pB) { marcar('a', '= Empate'); marcar('b', '= Empate'); }
     else marcar(pA < pB ? 'a' : 'b', '✓ Menor perda');
   }
 
   const datasets = [];
-  if (carA.ready) datasets.push(buildDataset(carA, 'a', anos));
-  if (carB.ready) datasets.push(buildDataset(carB, 'b', anos));
+  if (carA.ready) datasets.push(...buildDatasets(carA, 'a', anos));
+  if (carB.ready) datasets.push(...buildDatasets(carB, 'b', anos));
   desenharGrafico('chartCompare', 'legendC', datasets);
 }
 
